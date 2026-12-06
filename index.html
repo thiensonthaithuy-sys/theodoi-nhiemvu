@@ -116,8 +116,9 @@ table.t{width:100%;border-collapse:collapse;background:var(--card);border:1px so
 
 <section class="view" id="v-xep-hang">
 <h2 class="h2">Xếp hạng bộ phận tham mưu</h2>
-<p class="lead">Điểm = tỷ lệ hoàn thành, trừ 5 điểm cho mỗi nhiệm vụ quá hạn chưa xong và 2 điểm cho mỗi nhiệm vụ chưa có minh chứng.</p>
-<div class="scroll"><table class="t stack" id="rank"><thead><tr><th>STT</th><th>Bộ phận</th><th>Người phụ trách</th><th>Được giao</th><th>Đã HT</th><th>Đang TH</th><th>Chưa TH</th><th>Quá hạn</th><th>Chưa có MC</th><th>Tỷ lệ</th><th>Điểm</th></tr></thead><tbody></tbody></table></div>
+<p class="lead">Tính theo minh chứng thực có trên <a href="https://drive.google.com/drive/folders/1VyfRRasBmFIx-aT_uYNcy3G2vV2irIo-" target="_blank" rel="noopener">thư mục Drive "Tân Mỹ"</a> (tệp/thư mục đặt tên theo mã nhiệm vụ). <b>Tỷ lệ</b> = số nhiệm vụ đã có tệp trên Drive ÷ số được giao. <b>Điểm</b> = (Đã có × 100% + Cần kiểm tra × 50%) ÷ số được giao, trừ 5 điểm cho mỗi nhiệm vụ đã quá hạn mà chưa có minh chứng. Bấm vào mã để mở minh chứng: xanh = đã có, vàng = cần kiểm tra, đỏ = chưa có.</p>
+<p id="rankSum" class="lead"></p>
+<div class="scroll"><table class="t stack" id="rank"><thead><tr><th>STT</th><th>Bộ phận</th><th>Người phụ trách</th><th>Được giao</th><th>Đã có MC</th><th>Cần kiểm tra</th><th>Chưa có MC</th><th>Tỷ lệ có MC</th><th>Quá hạn chưa có MC</th><th>Điểm</th><th>Mã nhiệm vụ (bấm mở Drive)</th></tr></thead><tbody></tbody></table></div>
 </section>
 
 <section class="view" id="v-minh-chung">
@@ -203,8 +204,14 @@ function renderList(){
 }
 
 function renderRank(){
- const r=cqs.map(c=>{const l=S.tasks.filter(t=>t.cq===c),x=stats(l);x.c=c;x.ng=[...new Set(l.map(t=>t.ng))].join('; ');x.d=Math.max(0,x.tl-5*x.q-2*x.mc);return x}).sort((a,b)=>b.d-a.d||a.c.localeCompare(b.c,'vi'));
- $('#rank tbody').innerHTML=r.map((x,i)=>`<tr><td class="num">${i+1}</td><td><b>${esc(x.c)}</b></td><td>${esc(x.ng)}</td><td class="num">${x.n}</td><td class="num">${x.ht}</td><td class="num">${x.dang}</td><td class="num">${x.chua}</td><td class="num">${x.q}</td><td class="num">${x.mc}</td><td class="num">${x.tl.toFixed(1).replace('.',',')}%</td><td class="num"><b>${x.d.toFixed(1).replace('.',',')}</b></td></tr>`).join('');
+ const r=cqs.map(c=>{const l=S.tasks.filter(t=>t.cq===c),n=l.length,co=l.filter(t=>t.mcTT==='Đã có').length,kt=l.filter(t=>t.mcTT!=='Đã có'&&t.mcTT!=='CHƯA CÓ').length,ch=n-co-kt,q=l.filter(t=>qh(t)&&t.mcTT==='CHƯA CÓ').length;
+  const tl=n?(co+kt)/n*100:0,d=Math.max(0,n?(co+kt*0.5)/n*100-5*q:0);
+  return{c,n,co,kt,ch,q,tl,d,l,ng:[...new Set(l.map(t=>t.ng))].join('; ')}}).sort((a,b)=>b.d-a.d||b.n-a.n||a.c.localeCompare(b.c,'vi'));
+ const tag=t=>{const u=(t.mcLinks||[])[0];const cls=t.mcTT==='Đã có'?'p-ok':t.mcTT==='CHƯA CÓ'?'p-bad':'p-warn';
+  return u?`<a class="pill ${cls}" href="${esc(u.u)}" target="_blank" rel="noopener" title="Mở minh chứng trên Drive">${esc(t.ma)}</a>`:`<span class="pill ${cls}" title="Chưa có tệp trên Drive">${esc(t.ma)}</span>`};
+ $('#rank tbody').innerHTML=r.map((x,i)=>`<tr><td class="num">${i+1}</td><td><b>${esc(x.c)}</b></td><td>${esc(x.ng)}</td><td class="num">${x.n}</td><td class="num">${x.co}</td><td class="num">${x.kt}</td><td class="num">${x.ch}</td><td class="num">${x.tl.toFixed(1).replace('.',',')}%</td><td class="num">${x.q}</td><td class="num"><b>${x.d.toFixed(1).replace('.',',')}</b></td><td style="white-space:normal">${x.l.map(tag).join(' ')}</td></tr>`).join('');
+ const N=S.tasks.length,CO=S.tasks.filter(t=>t.mcTT==='Đã có').length,KT=S.tasks.filter(t=>t.mcTT!=='Đã có'&&t.mcTT!=='CHƯA CÓ').length;
+ $('#rankSum').innerHTML=`Toàn xã: <b>${N}</b> nhiệm vụ · <b>${CO}</b> đã có minh chứng · <b>${KT}</b> có tệp nhưng cần kiểm tra · <b>${N-CO-KT}</b> chưa có tệp trên Drive · tỷ lệ có minh chứng <b>${N?((CO+KT)/N*100).toFixed(1).replace('.',','):0}%</b> (đối chiếu Drive lúc ${esc(new Date(S.capNhat).toLocaleString('vi-VN'))}).`;
 }
 
 function renderMc(){
